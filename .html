@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hành Trình Của An - Đất Rừng Phương Nam</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Quicksand:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #030504;
+            --water: #2c5e5c;
+            --path: #b59469;
+            --station-bg: #d28c3b;
+            --station-border: #6d3f18;
+            --modal-bg: #fdf8f1;
+            --text-dark: #2c1e14;
+            --canopy-mid: #2b6a1a;
+            --canopy-dark: #123009;
+            --ground-base: #3a5c2f;
+        }
+
+        body {
+            margin: 0; background: var(--bg-color);
+            font-family: 'Quicksand', sans-serif;
+            display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+        }
+
+        .main-header {
+            text-align: center;
+            background: linear-gradient(to bottom, #1a2a16, #030504);
+            padding: 15px 0;
+            border-bottom: 2px solid #5d4037;
+            z-index: 100;
+        }
+        .main-header h1 {
+            margin: 0; color: #d28c3b;
+            font-family: 'Dancing Script', cursive; font-size: 38px;
+            letter-spacing: 1px;
+        }
+        .main-header p {
+            margin: 5px 0 0; color: #a5b59a; font-style: italic; font-size: 14px;
+        }
+
+        .map-viewport {
+            flex-grow: 1; margin: 10px;
+            border: 6px solid #3e2723; border-radius: 12px;
+            overflow: hidden; position: relative;
+            background-color: var(--ground-base);
+            cursor: grab;
+        }
+
+        .map-content { 
+            position: absolute; 
+            width: 4000px; height: 2400px; 
+            transform-origin: 0 0;
+            transition: transform 0.6s cubic-bezier(0.165, 0.84, 0.44, 1);
+        }
+
+        .map-content.dragging { transition: none; }
+
+        .map-svg { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+            z-index: 5; pointer-events: none;
+        }
+
+        .dist-tag {
+            font-weight: bold; font-size: 32px; fill: #fff;
+            paint-order: stroke; stroke: #3e2723; stroke-width: 6px;
+        }
+
+        .tree-cluster { position: absolute; z-index: 2; pointer-events: none; }
+        .leaf-blob { 
+            position: absolute; 
+            background: radial-gradient(circle at 40% 40%, var(--canopy-mid), var(--canopy-dark));
+            box-shadow: inset -5px -5px 15px rgba(0,0,0,0.5);
+        }
+
+        .station-point {
+            position: absolute; width: 70px; height: 70px;
+            background: var(--station-bg); border: 5px solid var(--station-border);
+            border-radius: 50%; display: flex; justify-content: center; align-items: center;
+            cursor: pointer; z-index: 10; color: #fff; font-size: 28px; font-weight: bold;
+            box-shadow: 0 8px 15px rgba(0,0,0,0.6); transition: 0.3s;
+        }
+        .station-point:hover { transform: scale(1.2); background: #ffaa42; }
+        .info-label {
+            position: absolute; bottom: -45px; background: rgba(0,0,0,0.85);
+            color: #fff; padding: 4px 12px; border-radius: 15px; font-size: 14px;
+            white-space: nowrap; border: 1px solid #c4a47c; pointer-events: none;
+        }
+
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9); display: none;
+            justify-content: center; align-items: center; z-index: 1000;
+            padding: 20px;
+        }
+        .modal-body {
+            background: var(--modal-bg); border-radius: 15px;
+            width: 100%; max-width: 950px; max-height: 90vh;
+            overflow: hidden; position: relative;
+            display: grid; grid-template-columns: 1fr;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        }
+        @media (min-width: 768px) {
+            .modal-body { grid-template-columns: 50% 50%; }
+        }
+
+        .modal-img-side {
+            width: 100%; height: 350px; background-size: cover; background-position: center;
+            border-right: 2px solid #d7ccc8;
+        }
+        @media (min-width: 768px) { .modal-img-side { height: auto; } }
+
+        .modal-content-side { padding: 30px; overflow-y: auto; max-height: 90vh; }
+        .close-btn { position: absolute; top: 15px; right: 20px; font-size: 35px; cursor: pointer; color: #8d6e63; z-index: 100; text-shadow: 0 0 5px white; }
+        .modal-title { color: #5d4037; font-family: 'Dancing Script', cursive; font-size: 32px; margin-top: 0; border-bottom: 2px solid #d7ccc8; padding-bottom: 10px; }
+        
+        .char-box { margin-bottom: 20px; }
+        .char-name { font-weight: 600; color: #bf360c; display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+        .char-desc { font-size: 15px; line-height: 1.6; color: #3e2723; margin: 0; text-align: justify; }
+
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-thumb { background: #d28c3b; border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <header class="main-header">
+        <h1>Hành Trình Của An</h1>
+        <p>Khám phá vẻ đẹp tâm hồn con người và thiên nhiên Đất Rừng Phương Nam</p>
+    </header>
+
+    <div class="map-viewport" id="viewport">
+        <div class="map-content" id="mapContent">
+            <svg class="map-svg" viewBox="0 0 4000 2400">
+                <path d="M -100 800 Q 500 1200, 1000 700 T 2200 1100 T 3200 600 T 4200 1000" fill="none" stroke="var(--water)" stroke-width="220" stroke-linecap="round" />
+                <path d="M 200 1100 Q 700 1600, 1300 1000 T 2500 1500 T 3500 1100 T 3800 500" fill="none" stroke="var(--path)" stroke-width="45" stroke-linecap="round" opacity="0.6"/>
+                <path id="route" d="M 240 1105 Q 700 1600, 1300 1000 T 2040 1255 T 2840 1370 T 3640 920" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="8" stroke-dasharray="20 15" />
+                
+                <text x="450" y="1420" class="dist-tag">2.0 km</text>
+                <text x="1000" y="1280" class="dist-tag">3.0 km</text>
+                <text x="1650" y="1120" class="dist-tag">5.0 km</text>
+                <text x="2400" y="1420" class="dist-tag">6.0 km</text>
+                <text x="3250" y="1180" class="dist-tag">4.0 km</text>
+            </svg>
+
+            <div id="forestContainer"></div>
+
+            <div class="station-point" style="left: 200px; top: 1065px;" onclick="selectStation(1)">1
+                <div class="info-label">⚓ Bến thuyền</div>
+            </div>
+            <div class="station-point" style="left: 700px; top: 1330px;" onclick="selectStation(2)">2
+                <div class="info-label">🌿 Vùng ven rừng</div>
+            </div>
+            <div class="station-point" style="left: 1300px; top: 965px;" onclick="selectStation(3)">3
+                <div class="info-label">🍱 Nơi ăn cơm sáng</div>
+            </div>
+            <div class="station-point" style="left: 2000px; top: 1220px;" onclick="selectStation(4)">4
+                <div class="info-label">🐝 Gác kèo ong</div>
+            </div>
+            <div class="station-point" style="left: 2800px; top: 1330px;" onclick="selectStation(5)">5
+                <div class="info-label">🌳 Rừng sâu tráng lệ</div>
+            </div>
+            <div class="station-point" style="left: 3600px; top: 880px;" onclick="selectStation(6)">6
+                <div class="info-label">🏁 Kết thúc hành trình</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="modal">
+        <div class="modal-body">
+            <span class="close-btn" onclick="closeModal()">&times;</span>
+            <div class="modal-img-side" id="mImg"></div>
+            <div class="modal-content-side">
+                <h2 class="modal-title" id="mTitle">Tiêu đề</h2>
+                <div id="mCharData"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const tripData = {
+            1: {
+                t: "Trạm 1: Bến thuyền",
+                img: "tram_1.jpg",
+                chars: [
+                    {n: "An", d: "Trạng thái: Bắt đầu hành trình tại bến thuyền. Tâm lý: Bỡ ngỡ, tò mò trước không gian sông nước rộng lớn lúc bình minh."},
+                    {n: "Cò", d: "Trạng thái: Đội chiếc thúng to tướng trên đầu, đi tiên phong. Tâm lý: Hào hứng, tự tin, thông thạo đường đi nước bước."},
+                    {n: "Tía nuôi", d: "Trạng thái: Lưng cõng gùi lớn, tay cầm rựa phát quang bụi rậm. Tâm lý: Can đảm, quyết đoán, là chỗ dựa vững chắc cho các con."}
+                ]
+            },
+            2: {
+                t: "Trạm 2: Vùng ven rừng",
+                img: "tram_2.jpg",
+                chars: [
+                    {n: "An", d: "Trạng thái: Lội qua vùng rễ cây rậm rạp. Tâm lý: Vất vả, thấm mệt do chưa quen địa hình nhưng vẫn nỗ lực bám theo."},
+                    {n: "Cò", d: "Trạng thái: Dẻo dai, bước đi thoăn thoắt trên rễ cây. Tâm lý: Bền bỉ, đắc ý và khích lệ người bạn An bằng sự thạo tin của mình."},
+                    {n: "Tía nuôi", d: "Trạng thái: Điềm tĩnh quan sát, tay cầm rựa dọn đường. Tâm lý: Thấu hiểu và thầm lặng che chở cho hai đứa trẻ."}
+                ]
+            },
+            3: {
+                t: "Trạm 3: Nơi ăn cơm sáng",
+                img: "tram_3.jpg",
+                chars: [
+                    {n: "An", d: "Trạng thái: Ngồi trên thân cây đổ, xúc cơm từ bát. Tâm lý: Thưởng thức bữa ăn dân dã, cảm nhận vị ngon sau chặng đường mệt mỏi."},
+                    {n: "Cò", d: "Trạng thái: Ngồi vắt vẻo, vừa ăn vừa cười đùa. Tâm lý: Thư giãn, hồn nhiên, tận hưởng niềm vui giản dị của tuổi thơ giữa rừng rậm."},
+                    {n: "Tía nuôi", d: "Trạng thái: Ngồi giữa, chu đáo chia cơm cho các con. Tâm lý: Trầm tĩnh, nhân hậu, toát lên vẻ ấm áp của tình cha con."}
+                ]
+            },
+            4: {
+                t: "Trạm 4: Gác kèo ong",
+                img: "tram_4.jpg",
+                chars: [
+                    {n: "An", d: "Trạng thái: Đứng bên Tía, ngước nhìn tổ ong vĩ đại trên cao. Tâm lý: Ngỡ ngàng, thán phục trước sự kỳ diệu của rừng già và sự khéo léo của con người."},
+                    {n: "Cò", d: "Trạng thái: Đứng quan sát, sẵn sàng phụ giúp Tía. Tâm lý: Phấn khích, tò mò chờ đợi thành quả mật ngọt sau những ngày gác kèo."},
+                    {n: "Tía nuôi", d: "Trạng thái: Thao tác hun khói chuyên nghiệp để lấy mật. Tâm lý: Tập trung, cẩn trọng, trân trọng sản vật thiên nhiên ban tặng."}
+                ]
+            },
+            5: {
+                t: "Trạm 5: Rừng sâu tráng lệ",
+                img: "tram_5.jpg",
+                chars: [
+                    {n: "An", d: "Trạng thái: Ngước nhìn đàn chim bay lượn trên vòm cây. Tâm lý: Choáng ngợp, say mê trước vẻ đẹp hùng vĩ, tràn đầy nhựa sống của rừng U Minh."},
+                    {n: "Cò", d: "Trạng thái: Thong thả bước đi giữa muôn loài chim chóc. Tâm lý: Tự do, tự tại, cảm thấy gắn bó mật thiết với mảnh đất phương Nam trù phú."},
+                    {n: "Tía nuôi", d: "Trạng thái: Dẫn đầu đoàn, ngắm nhìn khung cảnh quê hương. Tâm lý: Tĩnh tại, tự hào về vẻ đẹp hoang sơ và giàu có của đất nước."}
+                ]
+            },
+            6: {
+                t: "Trạm 6: Kết thúc hành trình",
+                img: "tram_6.jpg",
+                chars: [
+                    {n: "An", d: "Trạng thái: Đứng trên cây cầu gỗ, lắng nghe lời giảng giải của Cò. Tâm lý: Trưởng thành hơn, tích lũy được những bài học quý giá về thiên nhiên."},
+                    {n: "Cò", d: "Trạng thái: Nhón chân, chỉ tay về phía rừng xa. Tâm lý: Thích thú chia sẻ những kiến thức mình biết, thể hiện sự am hiểu và tình yêu rừng."},
+                    {n: "Tía nuôi", d: "Trạng thái: Mỉm cười hiền hậu nhìn các con. Tâm lý: Bao dung, mãn nguyện khi thấy tâm hồn các con được bồi đắp sau chuyến đi rừng."}
+                ]
+            }
+        };
+
+        // Render Forest (Tối ưu hóa một chút)
+        const forest = document.getElementById('forestContainer');
+        function rBorder() { return `${40+Math.random()*40}% ${40+Math.random()*40}% ${40+Math.random()*40}% ${40+Math.random()*40}% / ${40+Math.random()*40}% ${40+Math.random()*40}% ${40+Math.random()*40}% ${40+Math.random()*40}%`; }
+        
+        for(let i=0; i<180; i++) { // Giảm số lượng cây để mượt hơn
+            let cluster = document.createElement('div');
+            cluster.className = 'tree-cluster';
+            cluster.style.left = Math.random()*3900+'px';
+            cluster.style.top = Math.random()*2300+'px';
+            let size = 100 + Math.random()*150;
+            for(let j=0; j<2; j++) {
+                let leaf = document.createElement('div');
+                leaf.className = 'leaf-blob';
+                let lSize = size * (0.6 + Math.random()*0.4);
+                leaf.style.width = lSize+'px'; leaf.style.height = lSize+'px';
+                leaf.style.left = Math.random()*30+'px'; leaf.style.top = Math.random()*30+'px';
+                leaf.style.borderRadius = rBorder();
+                cluster.appendChild(leaf);
+            }
+            forest.appendChild(cluster);
+        }
+
+        // Map Controls
+        const view = document.getElementById('viewport'), content = document.getElementById('mapContent');
+        let scale = 0.4, panX = 100, panY = 50, isDown = false, sX, sY;
+
+        const update = () => { content.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`; };
+        update();
+
+        view.addEventListener('mousedown', e => { 
+            if(e.target.closest('.station-point')) return;
+            isDown = true; content.classList.add('dragging');
+            sX = e.clientX - panX; sY = e.clientY - panY; 
+        });
+        window.addEventListener('mousemove', e => { 
+            if(!isDown) return; 
+            panX = e.clientX - sX; panY = e.clientY - sY; 
+            update(); 
+        });
+        window.addEventListener('mouseup', () => { isDown = false; content.classList.remove('dragging'); });
+
+        view.addEventListener('wheel', e => {
+            e.preventDefault();
+            const delta = e.deltaY < 0 ? 1.1 : 0.9;
+            const newScale = Math.min(Math.max(0.2, scale * delta), 1.5);
+            const rect = view.getBoundingClientRect();
+            const mX = e.clientX - rect.left, mY = e.clientY - rect.top;
+            panX = mX - (mX - panX) * (newScale / scale);
+            panY = mY - (mY - panY) * (newScale / scale);
+            scale = newScale; update();
+        }, { passive: false });
+
+        function selectStation(id) {
+            const data = tripData[id];
+            document.getElementById('mTitle').innerText = data.t;
+            document.getElementById('mImg').style.backgroundImage = `url('${data.img}')`;
+            
+            let html = '';
+            data.chars.forEach(c => {
+                html += `
+                    <div class="char-box">
+                        <div class="char-name"><i class="fas fa-user-circle"></i> ${c.n}</div>
+                        <p class="char-desc">${c.d}</p>
+                    </div>
+                `;
+            });
+            document.getElementById('mCharData').innerHTML = html;
+            document.getElementById('modal').style.display = 'flex';
+
+            const target = document.querySelectorAll('.station-point')[id-1];
+            const tx = parseFloat(target.style.left) + 35;
+            const ty = parseFloat(target.style.top) + 35;
+            scale = 0.75;
+            panX = (view.offsetWidth / 2) - (tx * scale);
+            panY = (view.offsetHeight / 2) - (ty * scale);
+            update();
+        }
+
+        function closeModal() { document.getElementById('modal').style.display = 'none'; }
+    </script>
+</body>
+</html>
